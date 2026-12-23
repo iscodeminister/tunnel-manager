@@ -80,7 +80,7 @@ All settings live in `.env`. [`.env.example`](.env.example) documents each one.
 | Variable | Default | Purpose |
 |---|---|---|
 | `CF_ACCOUNT_ID`, `CF_ZONE_ID`, `CF_TUNNEL_ID`, `CF_API_TOKEN` | – | Cloudflare access (required) |
-| `ZONE_NAME` | `itxman.us.kg` | Only hostnames under this domain can be created, edited or deleted |
+| `ZONE_NAME` | - | Only hostnames under this domain can be created, edited or deleted |
 | `AUTH_MODE` | `none` | `none`, `password` or `cloudflare-access` |
 | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | – | For `cloudflare-access` mode |
 | `ADMIN_PASSWORD`, `SESSION_SECRET` | – | For `password` mode |
