@@ -7,6 +7,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 COPY server.js auth.js ./
+COPY lib ./lib
 COPY public ./public
 
 # Activity history lives here; mount it so it survives updates.

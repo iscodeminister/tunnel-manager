@@ -18,10 +18,11 @@
       <a href="/" class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Tunnel Manager</span></a>
       <nav class="tabs" aria-label="Views">
         <a href="#routes" data-view="routes" aria-current="page"><svg class="icon" aria-hidden="true"><use href="/icons.svg#routes"></use></svg>Routes</a>
+        <a href="#dns" data-view="dns"><svg class="icon" aria-hidden="true"><use href="/icons.svg#globe"></use></svg>DNS</a>
         <a href="#activity" data-view="activity"><svg class="icon" aria-hidden="true"><use href="/icons.svg#activity"></use></svg>Activity</a>
       </nav>
       <div class="bar-tools">
-        <span class="domain" title="DNS zone"><svg class="icon" aria-hidden="true"><use href="/icons.svg#globe"></use></svg><span id="zoneName">itxman.us.kg</span></span>
+        <span class="domain" title="DNS zone"><svg class="icon" aria-hidden="true"><use href="/icons.svg#globe"></use></svg><span id="zoneName"></span></span>
         <span class="user-badge" id="userBadge" hidden><svg class="icon" aria-hidden="true"><use href="/icons.svg#user"></use></svg><span id="userName"></span></span>
         <button class="icon-btn" id="logoutBtn" type="button" aria-label="Sign out" title="Sign out" hidden><svg class="icon" aria-hidden="true"><use href="/icons.svg#logout"></use></svg></button>
         <button class="icon-btn" id="shortcutsBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><svg class="icon" aria-hidden="true"><use href="/icons.svg#keyboard"></use></svg></button>
@@ -82,12 +83,54 @@
       </div>
     </section>
 
+    <!-- DNS VIEW -->
+    <section id="view-dns" class="view" aria-labelledby="dns-title" hidden>
+      <div class="heading">
+        <div>
+          <h1 id="dns-title">DNS</h1>
+          <p>Every DNS record of your domain on Cloudflare.</p>
+        </div>
+        <button class="btn primary" id="dnsNew" type="button"><svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"></use></svg>New record<kbd>N</kbd></button>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <div class="search">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg>
+            <input id="dnsSearch" type="search" placeholder="Search names, contents or comments" aria-label="Search DNS records" autocomplete="off" spellcheck="false">
+            <kbd>/</kbd>
+          </div>
+          <div class="toolbar-actions">
+            <button class="btn ghost" id="dnsExport" type="button" title="Download records as CSV"><svg class="icon" aria-hidden="true"><use href="/icons.svg#download"></use></svg><span>Export</span></button>
+            <button class="btn ghost" id="dnsRefresh" type="button" title="Reload from Cloudflare (R)"><svg class="icon" aria-hidden="true"><use href="/icons.svg#refresh"></use></svg><span>Refresh</span></button>
+          </div>
+        </div>
+        <div class="chips" id="dnsFilters" role="group" aria-label="Filter records"></div>
+        <div class="table-wrap" id="dnsWrap">
+          <table class="records">
+            <caption class="sr-only">DNS records</caption>
+            <thead>
+              <tr>
+                <th><button class="sort" data-sort="type" type="button">Type<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th><button class="sort" data-sort="name" type="button">Name<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th><button class="sort" data-sort="content" type="button">Content<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th>Proxy</th>
+                <th class="col-actions"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="dnsBody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="dnsEmpty" hidden></div>
+        <div class="card-foot"><span id="dnsMeta" role="status"></span></div>
+      </div>
+    </section>
+
     <!-- ACTIVITY VIEW -->
     <section id="view-activity" class="view" aria-labelledby="activity-title" hidden>
       <div class="heading">
         <div>
           <h1 id="activity-title">Activity</h1>
-          <p>Every add, edit and delete made through this manager.</p>
+          <p>Every route and DNS change made through this manager.</p>
         </div>
       </div>
       <div class="card">
@@ -127,7 +170,7 @@
           <label for="hostname">Hostname</label>
           <div class="input-group">
             <input id="hostname" type="text" placeholder="app" required autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="hostname-suffix hostname-hint">
-            <span class="addon" id="hostname-suffix">.itxman.us.kg</span>
+            <span class="addon" id="hostname-suffix"></span>
           </div>
           <p class="hint" id="hostname-hint">Letters, numbers and hyphens. You can paste a full URL.</p>
         </div>
@@ -150,8 +193,8 @@
           </div>
           <div id="lanField" class="lan-field" hidden>
             <label class="sub" for="lanAddress">LAN address</label>
-            <input id="lanAddress" type="text" placeholder="192.168.50.10" inputmode="decimal" spellcheck="false" autocapitalize="none" aria-describedby="lanHint" disabled>
-            <p class="hint" id="lanHint">Allowed: 192.168.50.1–254.</p>
+            <input id="lanAddress" type="text" inputmode="decimal" spellcheck="false" autocapitalize="none" aria-describedby="lanHint" disabled>
+            <p class="hint" id="lanHint"></p>
           </div>
           <div class="presets" role="group" aria-label="Common ports" id="portPresets"></div>
         </fieldset>
@@ -163,9 +206,9 @@
         </label>
 
         <div class="preview" aria-label="Route preview">
-          <div class="node"><span class="node-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#globe"></use></svg></span><div><span class="node-label">Public</span><code id="preview-host">https://app.itxman.us.kg</code></div></div>
+          <div class="node"><span class="node-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#globe"></use></svg></span><div><span class="node-label">Public</span><code id="preview-host"></code></div></div>
           <div class="connector"><span>Cloudflare Tunnel</span></div>
-          <div class="node"><span class="node-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#server"></use></svg></span><div><span class="node-label">Origin</span><code id="preview-service">http://192.168.50.205:80</code></div></div>
+          <div class="node"><span class="node-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#server"></use></svg></span><div><span class="node-label">Origin</span><code id="preview-service"></code></div></div>
           <div class="dns-line"><span>DNS</span><strong id="preview-dns">Create proxied CNAME</strong></div>
         </div>
         <p class="form-error" id="formError" role="alert" hidden></p>
@@ -184,8 +227,8 @@
       <h2 id="edit-title">Edit origin</h2>
       <p class="modal-sub">Point <code id="editHostname"></code> at a different service. DNS stays as it is.</p>
       <label for="editService">Origin service URL</label>
-      <input id="editService" type="url" required spellcheck="false" autocapitalize="none" placeholder="http://192.168.50.205:8080">
-      <p class="hint" id="editHint">Must be http(s) on localhost or 192.168.50.1–254.</p>
+      <input id="editService" type="url" required spellcheck="false" autocapitalize="none">
+      <p class="hint" id="editHint"></p>
       <p class="form-error" id="editError" role="alert" hidden></p>
       <div class="modal-actions">
         <button class="btn ghost" type="button" data-close>Cancel</button>
@@ -200,7 +243,54 @@
       <div class="modal-icon danger-soft"><svg class="icon" aria-hidden="true"><use href="/icons.svg#alert"></use></svg></div>
       <h2 id="delete-title">Delete route?</h2>
       <p class="modal-sub"><code id="deleteHostname"></code> will stop working. Its tunnel route and matching DNS records are removed.</p>
+      <p class="form-note" id="deleteNote" hidden></p>
       <p class="form-error" id="deleteError" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn danger" type="submit"><svg class="icon" aria-hidden="true"><use href="/icons.svg#trash"></use></svg>Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DNS RECORD DRAWER -->
+  <dialog class="drawer" id="dnsDrawer" aria-labelledby="dnsDrawerTitle">
+    <form id="dnsForm" method="dialog" novalidate>
+      <header class="drawer-head">
+        <div><h2 id="dnsDrawerTitle">New DNS record</h2><p>Changes go live on Cloudflare right away.</p></div>
+        <button class="icon-btn" type="button" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"></use></svg></button>
+      </header>
+      <div class="drawer-body">
+        <div class="field record-row">
+          <div><label for="dnsType">Type</label><select id="dnsType"></select></div>
+          <div><label for="dnsName">Name</label><input id="dnsName" type="text" placeholder="app, or @ for the domain" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="dnsNameHint"></div>
+          <p class="hint" id="dnsNameHint"></p>
+        </div>
+        <fieldset class="field"><legend>Value</legend><div class="record-fields" id="dnsFields"></div></fieldset>
+        <label class="switch" id="dnsProxiedField">
+          <input type="checkbox" id="dnsProxied">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span><strong>Proxy through Cloudflare</strong><small>Hides the real address. For web traffic only.</small></span>
+        </label>
+        <div class="field"><label for="dnsTtl">Cache time (TTL)</label><select id="dnsTtl"></select></div>
+        <div class="field"><label for="dnsComment">Comment (optional)</label><input id="dnsComment" type="text" maxlength="100" autocomplete="off"></div>
+        <p class="form-note" id="dnsNote" hidden></p>
+        <p class="form-error" id="dnsError" role="alert" hidden></p>
+      </div>
+      <footer class="drawer-foot">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit" id="dnsSubmit"><svg class="icon" aria-hidden="true"><use href="/icons.svg#check"></use></svg><span id="dnsSubmitLabel">Create record</span></button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- DNS DELETE DIALOG -->
+  <dialog class="modal" id="dnsDeleteDialog" aria-labelledby="dns-delete-title">
+    <form id="dnsDeleteForm" method="dialog">
+      <div class="modal-icon danger-soft"><svg class="icon" aria-hidden="true"><use href="/icons.svg#alert"></use></svg></div>
+      <h2 id="dns-delete-title">Delete DNS record?</h2>
+      <p class="modal-sub"><code id="dnsDeleteName"></code> pointing to <code id="dnsDeleteContent"></code> will be removed from Cloudflare.</p>
+      <p class="form-note" id="dnsDeleteNote" hidden></p>
+      <p class="form-error" id="dnsDeleteError" role="alert" hidden></p>
       <div class="modal-actions">
         <button class="btn ghost" type="button" data-close>Cancel</button>
         <button class="btn danger" type="submit"><svg class="icon" aria-hidden="true"><use href="/icons.svg#trash"></use></svg>Delete</button>
@@ -213,14 +303,16 @@
     <form method="dialog">
       <h2 id="shortcuts-title">Keyboard shortcuts</h2>
       <dl class="shortcuts">
-        <div><dt><kbd>N</kbd></dt><dd>New route</dd></div>
-        <div><dt><kbd>/</kbd></dt><dd>Search routes</dd></div>
+        <div><dt><kbd>N</kbd></dt><dd>New route or DNS record</dd></div>
+        <div><dt><kbd>/</kbd></dt><dd>Search</dd></div>
         <div><dt><kbd>R</kbd></dt><dd>Refresh</dd></div>
         <div><dt><kbd>G</kbd> <kbd>R</kbd></dt><dd>Go to routes</dd></div>
+        <div><dt><kbd>G</kbd> <kbd>D</kbd></dt><dd>Go to DNS</dd></div>
         <div><dt><kbd>G</kbd> <kbd>A</kbd></dt><dd>Go to activity</dd></div>
         <div><dt><kbd>T</kbd></dt><dd>Switch theme</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Close dialog / clear search</dd></div>
       </dl>
+      <p class="hint">Running build <code id="buildId"></code></p>
       <div class="modal-actions"><button class="btn primary" type="submit">Done</button></div>
     </form>
   </dialog>

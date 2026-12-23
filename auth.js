@@ -64,7 +64,7 @@ export function sameOriginGuard(req, res, next) {
     return res.status(403).json({ error: "cross-site request refused" });
   }
   const origin = req.headers.origin;
-  if (origin && origin !== "null") {
+  if (origin) {
     let originHost;
     try { originHost = new URL(origin).host.toLowerCase(); } catch { originHost = ""; }
     if (originHost !== (req.headers.host || "").toLowerCase()) {
@@ -123,22 +123,32 @@ function sessionUser(req) {
   }
 }
 
-// Failed logins are limited per address: 8 tries per 15 minutes.
+// Failed logins are limited per client address: 8 tries per 15 minutes. That address comes from a
+// header which someone connecting directly can fake, so each connection's real address has a
+// limit too. It is higher because everyone behind cloudflared shares it.
 const failures = new Map();
 const WINDOW_MS = 15 * 60_000;
 const MAX_FAILURES = 8;
+const MAX_CONNECTION_FAILURES = 50;
+const connectionKey = req => `connection ${req.socket.remoteAddress}`;
 
-function tooManyFailures(ip) {
-  const entry = failures.get(ip);
+function tooManyFailures(key, max) {
+  const entry = failures.get(key);
   if (!entry || Date.now() - entry.first > WINDOW_MS) return false;
-  return entry.count >= MAX_FAILURES;
+  return entry.count >= max;
 }
 
 function recordFailure(ip) {
   const entry = failures.get(ip);
   if (!entry || Date.now() - entry.first > WINDOW_MS) failures.set(ip, { first: Date.now(), count: 1 });
   else entry.count++;
-  if (failures.size > 10_000) failures.clear();
+  // Forget the oldest entries, never everything: that would reset the limits.
+  if (failures.size > 10_000) {
+    for (const key of failures.keys()) {
+      if (failures.size <= 9_000) break;
+      if (!key.startsWith("connection ")) failures.delete(key);
+    }
+  }
 }
 
 /* ---------- Cloudflare Access tokens (RS256 JWT) ---------- */
@@ -223,7 +233,7 @@ export async function requireAuth(req, res, next) {
   res.status(401).json({ error: message, auth: AUTH_MODE });
 }
 
-export function authRoutes(app) {
+export function authRoutes(app, loginPage) {
   app.get("/session", async (req, res) => {
     const user = await currentUser(req);
     res.setHeader("Cache-Control", "no-store");
@@ -232,19 +242,19 @@ export function authRoutes(app) {
 
   app.get("/login", (req, res) => {
     if (AUTH_MODE !== "password") return res.redirect(302, "/");
-    res.setHeader("Cache-Control", "no-cache");
-    res.sendFile("login.html", { root: "public" });
+    loginPage(req, res);
   });
 
   app.post("/login", (req, res) => {
     if (AUTH_MODE !== "password") return res.status(404).json({ error: "password login is not enabled" });
     const ip = clientIp(req);
-    if (tooManyFailures(ip)) {
+    if (tooManyFailures(ip, MAX_FAILURES) || tooManyFailures(connectionKey(req), MAX_CONNECTION_FAILURES)) {
       return res.status(429).json({ error: "too many failed attempts, try again in 15 minutes" });
     }
     const password = typeof req.body?.password === "string" ? req.body.password : "";
     if (!password || !safeEqual(password, ADMIN_PASSWORD)) {
       recordFailure(ip);
+      recordFailure(connectionKey(req));
       console.warn(`failed login from ${ip}`);
       return setTimeout(() => res.status(401).json({ error: "wrong password" }), 400);
     }

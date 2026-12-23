@@ -1,10 +1,10 @@
 node_modules
 logs
 tunnel-test-site
--e
 .dockerignore
 backup
 data
-.env
+.env*
+test
 .git
 .gitignore
