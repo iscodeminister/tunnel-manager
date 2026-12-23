@@ -86,18 +86,16 @@ All settings live in `.env`. [`.env.example`](.env.example) documents each one.
 | `ADMIN_PASSWORD`, `SESSION_SECRET` | – | For `password` mode |
 | `SESSION_HOURS` | `12` | How long a password session lasts |
 | `COOKIE_SECURE` | `auto` | `auto`, `true` or `false` |
+| `LAN_NETWORKS` | `192.168.50.0/24` | Comma-separated IPv4 CIDRs that origins may point to (plus `localhost`) |
+| `DEFAULT_SERVICE_HOST` | `192.168.50.205` | Host preselected in the New route form |
 | `ALLOWED_HOSTS` | (any) | Comma-separated host names the server answers to |
 | `PORT` | `3333` | Listen port |
 | `DATA_DIR` | `/app/data` in Docker, `./data` otherwise | Where `activity.log` is stored |
 
 ### Adapting it to your network
 
-Some values are not settings yet. Change them in the code:
-
-- **Domain shown in the UI:** the `zoneName` element in [`public/index.html`](public/index.html). Keep it the same as `ZONE_NAME`.
-- **Allowed origin range** (default `localhost` and `192.168.50.1`–`254`):
-  - `LAN_HOST` in [`server.js`](server.js)
-  - `LAN_PREFIX` and `DEFAULT_HOST` in [`public/app.js`](public/app.js)
+Set `ZONE_NAME`, `LAN_NETWORKS` and `DEFAULT_SERVICE_HOST` in `.env`, then restart.
+The dashboard reads them from the server, so you don't need to edit any code.
 
 ## Security
 
@@ -127,7 +125,7 @@ Sessions use a signed cookie that scripts can't read and other sites can't send.
 - Changes are refused when another website triggers them (cross-site requests).
 - `ALLOWED_HOSTS` blocks DNS-rebinding attacks.
 - Hostnames must be inside `ZONE_NAME`.
-- Origins must be `localhost` or on your LAN, without embedded credentials.
+- Origins must be `localhost` or inside `LAN_NETWORKS`, without embedded credentials.
 - Health checks only contact services that are already routed by the tunnel.
 - Changes are applied one at a time, so two quick edits can't overwrite each other.
 - The full tunnel configuration is preserved on every write.

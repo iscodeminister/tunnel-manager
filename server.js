@@ -40,6 +40,51 @@ const LEGACY_LOG_FILE = path.join(process.cwd(), "logs", "requests.log");
 const REQUEST_LOG_FILE = process.env.REQUEST_LOG_FILE || path.join(DATA_DIR, "activity.log");
 const LOGGED_PATHS = new Set(["/add-host", "/delete-host", "/update-host"]);
 
+// LAN networks whose hosts may be published, as comma-separated IPv4 CIDRs (LAN_NETWORKS).
+// localhost is always allowed. Network and broadcast addresses are refused.
+const IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+const ipToInt = ip => ip.split(".").reduce((n, part) => n * 256 + Number(part), 0);
+const intToIp = n => [24, 16, 8, 0].map(shift => Math.floor(n / 2 ** shift) % 256).join(".");
+
+function parseLanNetworks(value) {
+  return value.split(",").map(item => item.trim()).filter(Boolean).map(item => {
+    const [ip, bits = "32", extra] = item.split("/");
+    const prefix = Number(bits);
+    if (extra !== undefined || !IPV4.test(ip) || !/^\d{1,2}$/.test(bits) || prefix < 8 || prefix > 32) {
+      throw new Error(`LAN_NETWORKS: "${item}" is not an IPv4 CIDR like 192.168.1.0/24 (prefix /8 to /32)`);
+    }
+    const size = 2 ** (32 - prefix);
+    const base = Math.floor(ipToInt(ip) / size) * size;
+    // /31 and /32 have no separate network and broadcast address.
+    const first = prefix >= 31 ? base : base + 1;
+    const last = prefix >= 31 ? base + size - 1 : base + size - 2;
+    return { cidr: `${intToIp(base)}/${prefix}`, first: intToIp(first), last: intToIp(last), firstInt: first, lastInt: last };
+  });
+}
+
+const LAN_NETWORKS = parseLanNetworks(process.env.LAN_NETWORKS || "192.168.50.0/24");
+if (!LAN_NETWORKS.length) throw new Error("LAN_NETWORKS is empty");
+
+function isLanHost(host) {
+  if (typeof host !== "string" || !IPV4.test(host)) return false;
+  const n = ipToInt(host);
+  return LAN_NETWORKS.some(net => n >= net.firstInt && n <= net.lastInt);
+}
+
+const allowedServiceHost = host => host === "localhost" || isLanHost(host);
+const LAN_DESCRIPTION = ["localhost", ...LAN_NETWORKS.map(net => net.first === net.last ? net.first : `${net.first} - ${net.last}`)].join(", ");
+
+const DEFAULT_SERVICE_HOST = (() => {
+  const wanted = (process.env.DEFAULT_SERVICE_HOST || "").trim();
+  if (wanted) {
+    if (!allowedServiceHost(wanted)) throw new Error(`DEFAULT_SERVICE_HOST ${wanted} is not localhost or inside LAN_NETWORKS`);
+    return wanted;
+  }
+  return isLanHost("192.168.50.205") ? "192.168.50.205" : LAN_NETWORKS[0].first;
+})();
+
+console.log(`allowed origins: ${LAN_DESCRIPTION}`);
+
 for (const [name, value] of Object.entries({ CF_ACCOUNT_ID: ACCOUNT_ID, CF_TUNNEL_ID: TUNNEL_ID, CF_API_TOKEN: API_TOKEN, CF_ZONE_ID: ZONE_ID })) {
   if (!value) console.warn(`warning: ${name} is not set`);
 }
@@ -239,7 +284,6 @@ async function deleteDnsRecordsByHostname(hostname) {
   };
 }
 
-const LAN_HOST = /^192\.168\.50\.(25[0-4]|2[0-4]\d|1\d\d|[1-9]\d?)$/;
 const HOSTNAME = /^(?=.{1,253}$)((?!-)[a-z0-9-]{1,63}(?<!-)\.)+[a-z]{2,63}$/i;
 
 /** Lower-cased hostname if it is a valid name inside ZONE_NAME, else null. */
@@ -250,7 +294,7 @@ function zoneHostname(value) {
   return name;
 }
 
-// Only local services may be published: localhost or 192.168.50.1 - 192.168.50.254.
+// Only local services may be published: localhost or a host inside LAN_NETWORKS.
 function validateServiceUrl(serviceUrl) {
   let url;
   try {
@@ -261,8 +305,8 @@ function validateServiceUrl(serviceUrl) {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     return "serviceUrl must use http or https";
   }
-  if (url.hostname !== "localhost" && !LAN_HOST.test(url.hostname)) {
-    return "service host must be localhost or 192.168.50.1 - 192.168.50.254";
+  if (!allowedServiceHost(url.hostname)) {
+    return `service host must be one of: ${LAN_DESCRIPTION}`;
   }
   if (url.username || url.password) {
     return "serviceUrl must not contain a user name or password";
@@ -428,6 +472,16 @@ function publicRoute(entry) {
 }
 
 // Every published hostname in the tunnel.
+// Settings the dashboard needs, so the UI always matches the server's rules.
+app.get("/config", (req, res) => {
+  res.setHeader("Cache-Control", "no-cache");
+  res.json({
+    zoneName: ZONE_NAME,
+    defaultServiceHost: DEFAULT_SERVICE_HOST,
+    lanNetworks: LAN_NETWORKS.map(({ cidr, first, last }) => ({ cidr, first, last }))
+  });
+});
+
 app.get("/routes", async (req, res) => {
   try {
     const ingress = await getTunnelIngress({ fresh: req.query.fresh === "1" });
@@ -492,7 +546,7 @@ app.get("/history", async (req, res) => {
 });
 
 app.get("/tunnels", async (req, res) => {
-  const serviceHost = (req.query.serviceHost || "192.168.50.205").toString().trim();
+  const serviceHost = (req.query.serviceHost || DEFAULT_SERVICE_HOST).toString().trim();
 
   if (!serviceHost) {
     return res.status(400).json({ error: "serviceHost required" });

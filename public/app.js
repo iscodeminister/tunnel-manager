@@ -1,10 +1,29 @@
 // Tunnel Manager dashboard: routes, origin health, add / edit / delete, activity log.
 
 const $ = id => document.getElementById(id);
-const ZONE = $("zoneName").textContent.trim();
+// Zone and allowed LAN networks come from the server (.env: ZONE_NAME, LAN_NETWORKS, DEFAULT_SERVICE_HOST).
+const CONFIG = await fetch("/config", { credentials: "same-origin" })
+  .then(res => res.ok ? res.json() : null)
+  .catch(() => null) ?? {};
+const ZONE = CONFIG.zoneName || $("zoneName").textContent.trim();
+$("zoneName").textContent = ZONE;
 const SUFFIX = "." + ZONE;
-const LAN_PREFIX = "192.168.50.";
-const DEFAULT_HOST = "192.168.50.205";
+const LAN_NETWORKS = (CONFIG.lanNetworks?.length ? CONFIG.lanNetworks : [{ cidr: "192.168.50.0/24", first: "192.168.50.1", last: "192.168.50.254" }])
+  .map(net => ({ ...net, firstInt: ipToInt(net.first), lastInt: ipToInt(net.last) }));
+const DEFAULT_HOST = CONFIG.defaultServiceHost || LAN_NETWORKS[0].first;
+/** "192.168.50.1–254, 10.0.0.1–10.0.0.254" for hints and errors. */
+const LAN_RANGES = LAN_NETWORKS.map(net => {
+  if (net.first === net.last) return net.first;
+  const a = net.first.split("."), b = net.last.split(".");
+  return a.slice(0, 3).join(".") === b.slice(0, 3).join(".") ? `${net.first}–${b[3]}` : `${net.first}–${net.last}`;
+}).join(", ");
+/** Common leading part of the first network, used to prefill the custom address, e.g. "192.168.50.". */
+const LAN_PREFIX = (() => {
+  const a = LAN_NETWORKS[0].first.split("."), b = LAN_NETWORKS[0].last.split(".");
+  let i = 0;
+  while (i < 3 && a[i] === b[i]) i++;
+  return i ? a.slice(0, i).join(".") + "." : "";
+})();
 const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/;
 const PORT_PRESETS = [80, 443, 3000, 5000, 8000, 8080, 8443, 9000];
 const CHECK_CONCURRENCY = 4;
@@ -117,10 +136,16 @@ function parseService(service) {
   }
 }
 
+function ipToInt(ip) {
+  return ip.split(".").reduce((n, part) => n * 256 + Number(part), 0);
+}
+
 function isLanHost(host) {
-  if (!host?.startsWith(LAN_PREFIX)) return false;
-  const last = host.slice(LAN_PREFIX.length);
-  return /^\d{1,3}$/.test(last) && String(Number(last)) === last && Number(last) >= 1 && Number(last) <= 254;
+  if (typeof host !== "string") return false;
+  const parts = host.split(".");
+  if (parts.length !== 4 || !parts.every(p => /^\d{1,3}$/.test(p) && String(Number(p)) === p && Number(p) <= 255)) return false;
+  const n = ipToInt(host);
+  return LAN_NETWORKS.some(net => n >= net.firstInt && n <= net.lastInt);
 }
 
 const allowedHost = host => host === "localhost" || isLanHost(host);
@@ -581,7 +606,7 @@ const hostnameInput = $("hostname");
 const protocolInput = $("protocol");
 const hostSelect = $("serviceHost");
 const lanField = $("lanField");
-const lanOctet = $("lanOctet");
+const lanAddress = $("lanAddress");
 const portInput = $("port");
 const skipDnsInput = $("skipDns");
 const addSubmit = $("addSubmit");
@@ -606,7 +631,7 @@ function refreshHostOptions() {
       const count = hostCounts().find(([name]) => name === host)?.[1];
       return h("option", { value: host }, count ? `${host}  (${count})` : host);
     }),
-    h("option", { value: "lan" }, "Other 192.168.50.x…")
+    h("option", { value: "lan" }, `Other ${LAN_PREFIX ? LAN_PREFIX + "x" : "LAN address"}…`)
   );
   hostSelect.value = hosts.includes(current) || current === "lan" ? current : hosts[0];
   updateLanField();
@@ -629,18 +654,19 @@ $("portPresets").addEventListener("click", event => {
 function updateLanField() {
   const custom = hostSelect.value === "lan";
   lanField.hidden = !custom;
-  lanOctet.disabled = !custom;
+  lanAddress.disabled = !custom;
+  if (custom && !lanAddress.value) lanAddress.value = LAN_PREFIX;
 }
 
 /** The chosen service host, or "" while a custom LAN address is incomplete. */
 function serviceHost() {
   if (hostSelect.value !== "lan") return hostSelect.value;
-  const host = LAN_PREFIX + lanOctet.value;
+  const host = lanAddress.value.trim();
   return isLanHost(host) ? host : "";
 }
 
 function serviceUrl() {
-  return `${protocolInput.value}://${serviceHost() || LAN_PREFIX + "x"}:${portInput.value || "?"}`;
+  return `${protocolInput.value}://${serviceHost() || (LAN_PREFIX || "lan-host.") + "x"}:${portInput.value || "?"}`;
 }
 
 /** Validates the hostname as it is typed. Returns the prefix when it can be created. */
@@ -692,7 +718,7 @@ function openDrawer(prefill = {}) {
         hostSelect.value = parts.host;
       } else {
         hostSelect.value = "lan";
-        lanOctet.value = parts.host.slice(LAN_PREFIX.length);
+        lanAddress.value = parts.host;
       }
       updateLanField();
     }
@@ -711,7 +737,7 @@ function openDrawer(prefill = {}) {
 $("newBtn").addEventListener("click", () => openDrawer());
 hostSelect.addEventListener("change", () => {
   updateLanField();
-  if (!lanField.hidden) lanOctet.focus();
+  if (!lanField.hidden) lanAddress.focus();
   updateDrawer();
 });
 hostForm.addEventListener("input", updateDrawer);
@@ -731,15 +757,15 @@ hostForm.addEventListener("submit", async event => {
   }
   const host = serviceHost();
   if (!host) {
-    lanOctet.setAttribute("aria-invalid", "true");
-    return showFormError("Enter the last number of the LAN address (1–254).", lanOctet);
+    lanAddress.setAttribute("aria-invalid", "true");
+    return showFormError(`Enter a LAN address in ${LAN_RANGES}.`, lanAddress);
   }
   const port = Number(portInput.value);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     portInput.setAttribute("aria-invalid", "true");
     return showFormError("Port must be a number from 1 to 65535.", portInput);
   }
-  lanOctet.removeAttribute("aria-invalid");
+  lanAddress.removeAttribute("aria-invalid");
   portInput.removeAttribute("aria-invalid");
 
   const hostname = prefix + SUFFIX;
@@ -813,7 +839,7 @@ editForm.addEventListener("submit", async event => {
   const error = $("editError");
   if (!parts || !["http", "https"].includes(parts.protocol) || !allowedHost(parts.host)) {
     editService.setAttribute("aria-invalid", "true");
-    error.textContent = "Use an http(s) URL on localhost or 192.168.50.1–254, for example http://192.168.50.205:8080.";
+    error.textContent = `Use an http(s) URL on localhost or ${LAN_RANGES}, for example http://${DEFAULT_HOST}:8080.`;
     error.hidden = false;
     return;
   }
@@ -1057,3 +1083,10 @@ document.addEventListener("visibilitychange", () => {
     loadHistory({ quiet: true });
   }
 });
+
+/* ---------- Network hints ---------- */
+
+$("lanAddress").placeholder = DEFAULT_HOST;
+$("lanHint").textContent = `Allowed: ${LAN_RANGES}.`;
+$("editService").placeholder = `http://${DEFAULT_HOST}:8080`;
+$("editHint").textContent = `Must be http(s) on localhost or ${LAN_RANGES}.`;

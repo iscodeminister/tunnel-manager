@@ -149,11 +149,9 @@
             </div>
           </div>
           <div id="lanField" class="lan-field" hidden>
-            <label class="sub" for="lanOctet">LAN address</label>
-            <div class="input-group">
-              <span class="addon" id="lanOctet-prefix">192.168.50.</span>
-              <input id="lanOctet" type="number" min="1" max="254" placeholder="10" inputmode="numeric" aria-describedby="lanOctet-prefix" disabled>
-            </div>
+            <label class="sub" for="lanAddress">LAN address</label>
+            <input id="lanAddress" type="text" placeholder="192.168.50.10" inputmode="decimal" spellcheck="false" autocapitalize="none" aria-describedby="lanHint" disabled>
+            <p class="hint" id="lanHint">Allowed: 192.168.50.1–254.</p>
           </div>
           <div class="presets" role="group" aria-label="Common ports" id="portPresets"></div>
         </fieldset>
@@ -187,7 +185,7 @@
       <p class="modal-sub">Point <code id="editHostname"></code> at a different service. DNS stays as it is.</p>
       <label for="editService">Origin service URL</label>
       <input id="editService" type="url" required spellcheck="false" autocapitalize="none" placeholder="http://192.168.50.205:8080">
-      <p class="hint">Must be http(s) on localhost or 192.168.50.1–254.</p>
+      <p class="hint" id="editHint">Must be http(s) on localhost or 192.168.50.1–254.</p>
       <p class="form-error" id="editError" role="alert" hidden></p>
       <div class="modal-actions">
         <button class="btn ghost" type="button" data-close>Cancel</button>
