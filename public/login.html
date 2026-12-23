@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex">
+  <title>Sign in · Tunnel Manager</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314684c'/%3E%3Cpath d='M8 23v-4a8 8 0 0 1 16 0v4M12 23v-4a4 4 0 0 1 8 0v4' fill='none' stroke='%23b6f5c0' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/login.js"></script>
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Tunnel Manager</span></div>
+    <h1>Sign in</h1>
+    <p>Enter the admin password to manage tunnel routes.</p>
+    <form id="loginForm" novalidate>
+      <label for="password">Password</label>
+      <div class="password-wrap">
+        <input id="password" type="password" autocomplete="current-password" required autofocus>
+        <button class="icon-btn" id="reveal" type="button" aria-label="Show password" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="/icons.svg#lock"></use></svg></button>
+      </div>
+      <p class="form-error" id="loginError" role="alert" hidden></p>
+      <button class="btn primary" type="submit" id="loginBtn">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>

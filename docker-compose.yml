@@ -1,0 +1,14 @@
+services:
+  tunnel-manager:
+    build: .
+    image: tunnel-manager:latest
+    container_name: tunnel-manager
+    restart: unless-stopped
+    ports:
+      - "3333:3333"
+    # CF_ACCOUNT_ID, CF_TUNNEL_ID, CF_API_TOKEN, CF_ZONE_ID
+    env_file: .env
+    volumes:
+      # Activity history (activity.log) is kept on the host, so rebuilding
+      # or updating the container never erases it.
+      - ./data:/app/data

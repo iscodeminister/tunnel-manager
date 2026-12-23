@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Tunnel Manager</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314684c'/%3E%3Cpath d='M8 23v-4a8 8 0 0 1 16 0v4M12 23v-4a4 4 0 0 1 8 0v4' fill='none' stroke='%23b6f5c0' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap bar">
+      <a href="/" class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Tunnel Manager</span></a>
+      <nav class="tabs" aria-label="Views">
+        <a href="#routes" data-view="routes" aria-current="page"><svg class="icon" aria-hidden="true"><use href="/icons.svg#routes"></use></svg>Routes</a>
+        <a href="#activity" data-view="activity"><svg class="icon" aria-hidden="true"><use href="/icons.svg#activity"></use></svg>Activity</a>
+      </nav>
+      <div class="bar-tools">
+        <span class="domain" title="DNS zone"><svg class="icon" aria-hidden="true"><use href="/icons.svg#globe"></use></svg><span id="zoneName">itxman.us.kg</span></span>
+        <span class="user-badge" id="userBadge" hidden><svg class="icon" aria-hidden="true"><use href="/icons.svg#user"></use></svg><span id="userName"></span></span>
+        <button class="icon-btn" id="logoutBtn" type="button" aria-label="Sign out" title="Sign out" hidden><svg class="icon" aria-hidden="true"><use href="/icons.svg#logout"></use></svg></button>
+        <button class="icon-btn" id="shortcutsBtn" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><svg class="icon" aria-hidden="true"><use href="/icons.svg#keyboard"></use></svg></button>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Switch theme" title="Switch theme"><svg class="icon" aria-hidden="true"><use id="themeIcon" href="/icons.svg#moon"></use></svg></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <!-- ROUTES VIEW -->
+    <section id="view-routes" class="view" aria-labelledby="routes-title">
+      <div class="heading">
+        <div>
+          <h1 id="routes-title">Routes</h1>
+          <p>Public hostnames published through your Cloudflare Tunnel.</p>
+        </div>
+        <button class="btn primary" id="newBtn" type="button"><svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"></use></svg>New route<kbd>N</kbd></button>
+      </div>
+
+      <div class="stats" aria-label="Summary">
+        <div class="stat"><span class="stat-label">Routes</span><strong id="statRoutes">–</strong></div>
+        <div class="stat"><span class="stat-label">Origin hosts</span><strong id="statHosts">–</strong></div>
+        <div class="stat"><span class="stat-label">Origins reachable</span><strong id="statOnline">–</strong></div>
+        <div class="stat"><span class="stat-label">Last change</span><strong id="statLast">–</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="search">
+            <svg class="icon" aria-hidden="true"><use href="/icons.svg#search"></use></svg>
+            <input id="search" type="search" placeholder="Search hostnames or services" aria-label="Search routes" autocomplete="off" spellcheck="false">
+            <kbd>/</kbd>
+          </div>
+          <div class="toolbar-actions">
+            <button class="btn ghost" id="checkAllBtn" type="button" title="Check whether each origin answers"><svg class="icon" aria-hidden="true"><use href="/icons.svg#pulse"></use></svg><span>Check origins</span></button>
+            <button class="btn ghost" id="exportBtn" type="button" title="Download routes as CSV"><svg class="icon" aria-hidden="true"><use href="/icons.svg#download"></use></svg><span>Export</span></button>
+            <button class="btn ghost" id="refreshBtn" type="button" title="Reload from Cloudflare (R)"><svg class="icon" aria-hidden="true"><use href="/icons.svg#refresh"></use></svg><span>Refresh</span></button>
+          </div>
+        </div>
+        <div class="chips" id="hostChips" role="group" aria-label="Filter by origin host"></div>
+
+        <div class="table-wrap" id="routesWrap">
+          <table class="routes">
+            <caption class="sr-only">Tunnel routes</caption>
+            <thead>
+              <tr>
+                <th class="col-status"><span class="sr-only">Origin status</span></th>
+                <th><button class="sort" data-sort="hostname" type="button">Hostname<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th><button class="sort" data-sort="service" type="button">Origin service<span class="sort-arrow" aria-hidden="true"></span></button></th>
+                <th class="col-actions"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="routesBody"></tbody>
+          </table>
+        </div>
+        <div class="empty" id="routesEmpty" hidden></div>
+        <div class="card-foot"><span id="routesMeta" role="status"></span><span id="updatedAt"></span></div>
+      </div>
+    </section>
+
+    <!-- ACTIVITY VIEW -->
+    <section id="view-activity" class="view" aria-labelledby="activity-title" hidden>
+      <div class="heading">
+        <div>
+          <h1 id="activity-title">Activity</h1>
+          <p>Every add, edit and delete made through this manager.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="toolbar">
+          <div class="segmented" role="group" aria-label="Filter activity" id="activityFilter">
+            <button type="button" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-filter="add" aria-pressed="false">Added</button>
+            <button type="button" data-filter="update" aria-pressed="false">Edited</button>
+            <button type="button" data-filter="delete" aria-pressed="false">Deleted</button>
+            <button type="button" data-filter="error" aria-pressed="false">Failed</button>
+          </div>
+          <div class="toolbar-actions">
+            <label class="inline-label" for="historyLimit">Show</label>
+            <select id="historyLimit" class="compact">
+              <option value="25">25</option><option value="50" selected>50</option><option value="100">100</option><option value="200">200</option>
+            </select>
+            <button class="btn ghost" id="historyRefresh" type="button"><svg class="icon" aria-hidden="true"><use href="/icons.svg#refresh"></use></svg><span>Refresh</span></button>
+          </div>
+        </div>
+        <ol class="timeline" id="timeline"></ol>
+        <div class="empty" id="activityEmpty" hidden></div>
+        <div class="card-foot"><span id="activityMeta" role="status"></span></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- NEW ROUTE DRAWER -->
+  <dialog class="drawer" id="drawer" aria-labelledby="drawer-title">
+    <form id="hostForm" method="dialog" novalidate>
+      <header class="drawer-head">
+        <div><h2 id="drawer-title">New route</h2><p>Publish a local service on a public hostname.</p></div>
+        <button class="icon-btn" type="button" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="/icons.svg#x"></use></svg></button>
+      </header>
+
+      <div class="drawer-body">
+        <div class="field">
+          <label for="hostname">Hostname</label>
+          <div class="input-group">
+            <input id="hostname" type="text" placeholder="app" required autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="hostname-suffix hostname-hint">
+            <span class="addon" id="hostname-suffix">.itxman.us.kg</span>
+          </div>
+          <p class="hint" id="hostname-hint">Letters, numbers and hyphens. You can paste a full URL.</p>
+        </div>
+
+        <fieldset class="field">
+          <legend>Origin service</legend>
+          <div class="service-row">
+            <div>
+              <label class="sub" for="protocol">Protocol</label>
+              <select id="protocol"><option value="http">http://</option><option value="https">https://</option></select>
+            </div>
+            <div>
+              <label class="sub" for="serviceHost">Host</label>
+              <select id="serviceHost"></select>
+            </div>
+            <div>
+              <label class="sub" for="port">Port</label>
+              <input id="port" type="number" min="1" max="65535" value="80" required inputmode="numeric">
+            </div>
+          </div>
+          <div id="lanField" class="lan-field" hidden>
+            <label class="sub" for="lanOctet">LAN address</label>
+            <div class="input-group">
+              <span class="addon" id="lanOctet-prefix">192.168.50.</span>
+              <input id="lanOctet" type="number" min="1" max="254" placeholder="10" inputmode="numeric" aria-describedby="lanOctet-prefix" disabled>
+            </div>
+          </div>
+          <div class="presets" role="group" aria-label="Common ports" id="portPresets"></div>
+        </fieldset>
+
+        <label class="switch">
+          <input type="checkbox" id="skipDns">
+          <span class="switch-track" aria-hidden="true"></span>
+          <span><strong>Skip DNS record</strong><small>Use when a CNAME for this name already exists.</small></span>
+        </label>
+
+        <div class="preview" aria-label="Route preview">
+          <div class="node"><span class="node-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#globe"></use></svg></span><div><span class="node-label">Public</span><code id="preview-host">https://app.itxman.us.kg</code></div></div>
+          <div class="connector"><span>Cloudflare Tunnel</span></div>
+          <div class="node"><span class="node-icon"><svg class="icon" aria-hidden="true"><use href="/icons.svg#server"></use></svg></span><div><span class="node-label">Origin</span><code id="preview-service">http://192.168.50.205:80</code></div></div>
+          <div class="dns-line"><span>DNS</span><strong id="preview-dns">Create proxied CNAME</strong></div>
+        </div>
+        <p class="form-error" id="formError" role="alert" hidden></p>
+      </div>
+
+      <footer class="drawer-foot">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit" id="addSubmit"><svg class="icon" aria-hidden="true"><use href="/icons.svg#plus"></use></svg>Create route</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- EDIT DIALOG -->
+  <dialog class="modal" id="editDialog" aria-labelledby="edit-title">
+    <form id="editForm" method="dialog" novalidate>
+      <h2 id="edit-title">Edit origin</h2>
+      <p class="modal-sub">Point <code id="editHostname"></code> at a different service. DNS stays as it is.</p>
+      <label for="editService">Origin service URL</label>
+      <input id="editService" type="url" required spellcheck="false" autocapitalize="none" placeholder="http://192.168.50.205:8080">
+      <p class="hint">Must be http(s) on localhost or 192.168.50.1–254.</p>
+      <p class="form-error" id="editError" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn primary" type="submit"><svg class="icon" aria-hidden="true"><use href="/icons.svg#check"></use></svg>Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DELETE DIALOG -->
+  <dialog class="modal" id="deleteDialog" aria-labelledby="delete-title">
+    <form id="deleteForm" method="dialog">
+      <div class="modal-icon danger-soft"><svg class="icon" aria-hidden="true"><use href="/icons.svg#alert"></use></svg></div>
+      <h2 id="delete-title">Delete route?</h2>
+      <p class="modal-sub"><code id="deleteHostname"></code> will stop working. Its tunnel route and matching DNS records are removed.</p>
+      <p class="form-error" id="deleteError" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button class="btn ghost" type="button" data-close>Cancel</button>
+        <button class="btn danger" type="submit"><svg class="icon" aria-hidden="true"><use href="/icons.svg#trash"></use></svg>Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- SHORTCUTS DIALOG -->
+  <dialog class="modal" id="shortcutsDialog" aria-labelledby="shortcuts-title">
+    <form method="dialog">
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <dl class="shortcuts">
+        <div><dt><kbd>N</kbd></dt><dd>New route</dd></div>
+        <div><dt><kbd>/</kbd></dt><dd>Search routes</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Refresh</dd></div>
+        <div><dt><kbd>G</kbd> <kbd>R</kbd></dt><dd>Go to routes</dd></div>
+        <div><dt><kbd>G</kbd> <kbd>A</kbd></dt><dd>Go to activity</dd></div>
+        <div><dt><kbd>T</kbd></dt><dd>Switch theme</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Close dialog / clear search</dd></div>
+      </dl>
+      <div class="modal-actions"><button class="btn primary" type="submit">Done</button></div>
+    </form>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>
